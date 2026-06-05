@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:latest
+    ports:
+      - '1883:1883'
+    networks:
+      - edge_network
+
+  sensor-node:
+    build:
+      context: .
+      dockerfile: Dockerfile.sensor
+    depends_on:
+      - mqtt-broker
+    volumes:
+      - ./valve1_merged.csv:/app/valve1_merged.csv
+    # Delay the sensor stream by 15 seconds to let PyTorch boot up!
+    command: sh -c "sleep 15 && python sensor_stream.py"
+    networks:
+      - edge_network
+
+  edge-baseline-node:
+    build:
+      context: .
+      dockerfile: Dockerfile.baseline
+    depends_on:
+      - mqtt-broker
+    networks:
+      - edge_network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 64M
+        reservations:
+          cpus: '0.10'
+          memory: 32M
+
+networks:
+  edge_network:
+    driver: bridge

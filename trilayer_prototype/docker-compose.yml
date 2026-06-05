@@ -1,0 +1,50 @@
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:latest
+    restart: unless-stopped
+    ports:
+      - '1883:1883'
+    networks:
+      - edge_network
+
+  sensor-node:
+    build:
+      context: .
+      dockerfile: Dockerfile.sensor
+    restart: unless-stopped
+    depends_on:
+      - mqtt-broker
+    volumes:
+      - ./valve1_merged.csv:/app/valve1_merged.csv
+    networks:
+      - edge_network
+
+  edge-ai-node:
+    build:
+      context: .
+      dockerfile: Dockerfile.ai
+    restart: unless-stopped
+    depends_on:
+      - mqtt-broker
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - edge_network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.50'
+          memory: 64M
+        reservations:
+          cpus: '0.10'
+          memory: 32M
+    healthcheck:
+      test: ['CMD-SHELL', "ps aux | grep '[p]ython main.py' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+networks:
+  edge_network:
+    driver: bridge
